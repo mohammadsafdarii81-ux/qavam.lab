@@ -1,0 +1,44 @@
+name: Convert Excel Sheets to PDF
+
+on:
+  push:
+    paths:
+      - 'excel_input/*.xlsx'
+  workflow_dispatch:
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install LibreOffice and Persian fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-calc fonts-noto-core fonts-liberation fonts-dejavu
+          sudo apt-get install -y --no-install-recommends fonts-vazirmatn || true
+          sudo fc-cache -fv
+
+      - name: Convert all XLSX files to PDF
+        run: |
+          mkdir -p pdf_output
+          shopt -s nullglob
+          files=(excel_input/*.xlsx)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No .xlsx files found in excel_input/"
+            exit 0
+          fi
+          for f in "${files[@]}"; do
+            echo "Converting: $f"
+            libreoffice --headless --convert-to pdf --outdir pdf_output "$f"
+          done
+          ls -la pdf_output
+
+      - name: Upload converted PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: converted-pdfs
+          path: pdf_output/*.pdf
+          if-no-files-found: warn
+          retention-days: 14
